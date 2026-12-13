@@ -1,0 +1,26 @@
+[theme]
+font = "Inter, system-ui, sans-serif"
+codeFont = "JetBrains Mono, Fira Code, Consolas, monospace"
+baseRadius = "0.75rem"
+showWidgetBorder = true
+showSidebarBorder = true
+
+[theme.dark]
+backgroundColor = "#070A14"
+secondaryBackgroundColor = "#0E1426"
+textColor = "#EAF2FF"
+primaryColor = "#00E5FF"
+borderColor = "#22305A"
+codeBackgroundColor = "#151D36"
+codeTextColor = "#EAF2FF"
+linkColor = "#00E5FF"
+
+[theme.light]
+backgroundColor = "#F3F6FC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0B1220"
+primaryColor = "#0369A1"
+borderColor = "#CBD6EA"
+codeBackgroundColor = "#EAF0FA"
+codeTextColor = "#0B1220"
+linkColor = "#0369A1"

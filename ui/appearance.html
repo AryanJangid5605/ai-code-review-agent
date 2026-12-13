@@ -1,0 +1,195 @@
+<style>
+#portal-appearance {display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;position:relative;width:66px;height:34px;padding:3px;border-radius:99px;font:18px/1 system-ui;isolation:isolate}
+#portal-appearance::before {content:"";position:absolute;inset:3px auto 3px 3px;width:28px;background:var(--elevated);border:1px solid var(--accent);border-radius:50%;z-index:-1;transition:transform .25s}
+#portal-appearance span {transition:transform .25s,opacity .25s}
+[data-review-theme="dark"] #portal-appearance::before {transform:translateX(30px)}
+[data-review-theme="dark"] #portal-appearance span:first-child,:root:not([data-review-theme="dark"]) #portal-appearance span:last-child {transform:scale(.78);opacity:.65}
+.review-hero,.sev-card,#portal-appearance {transition:background-color .25s,color .25s,border-color .25s,transform .18s}
+.stApp[data-pointer-glow]::after {content:"";position:fixed;left:0;top:0;width:120px;height:120px;pointer-events:none;border-radius:50%;z-index:5;background:radial-gradient(circle,var(--accent),transparent 68%);opacity:.07;transform:translate(calc(var(--mx) - 60px),calc(var(--my) - 60px))}
+[data-review-count] {position:relative;color:transparent!important}
+[data-review-count]::after {content:attr(data-review-count);position:absolute;inset:0;color:var(--ink);pointer-events:none}
+#review-boot {position:fixed;right:16px;bottom:20px;z-index:9999;background:var(--surface);color:var(--ink);border:1px solid var(--accent);border-radius:10px;padding:12px 16px;font:12px var(--mono)}
+@media print {#review-boot,#portal-appearance,.stApp::after{display:none!important}}
+@media(prefers-reduced-motion:reduce){#review-boot,.stApp::after{display:none!important}}
+</style>
+<button id="portal-appearance" type="button" aria-label="Dark appearance" aria-pressed="false" title="Switch appearance"><span aria-hidden="true">☀</span><span aria-hidden="true">☾</span></button>
+<script>
+(() => {
+  // Delegate listeners once. Streamlit can replace individual widgets on any rerun.
+  if (window.reviewPortalUI) { window.reviewPortalUI.refresh(); return; }
+  const root = document.documentElement;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
+  const find = selector => document.querySelector(selector);
+  const app = () => find(".stApp");
+  let refreshFrame = 0, pointerFrame = 0, pointer, tilted, busy = false;
+  let observedApp, bootSeen = false;
+  const lastMetric = new WeakMap();
+  const counters = new Map();
+
+  function alignPalette() {
+    const rgb = observedApp && getComputedStyle(observedApp).backgroundColor.match(/[\d.]+/g);
+    if (!rgb || rgb[3] === "0") return;
+    const dark = Number(rgb[0]) < 100;
+    root.dataset.reviewTheme = dark ? "dark" : "light";
+    find("#portal-appearance")?.setAttribute("aria-pressed", String(dark));
+  }
+  const paletteObserver = new MutationObserver(alignPalette);
+
+  function gutter(editor) {
+    editor.dataset.numbered = "true";
+    editor.wrap = "off";
+    const host = editor.parentElement;
+    let numbers = host.querySelector(".editor-gutter");
+    if (!numbers) {
+      host.style.position = "relative";
+      numbers = document.createElement("pre");
+      numbers.className = "editor-gutter";
+      numbers.setAttribute("aria-hidden","true");
+      host.append(numbers);
+    }
+    const count = editor.value.split("\n").length;
+    if (numbers.dataset.lines !== String(count)) {
+      numbers.textContent = Array.from({length:count}, (_,i) => i+1).join("\n");
+      numbers.dataset.lines = count;
+    }
+    numbers.scrollTop = editor.scrollTop;
+  }
+
+  function metric(node) {
+    // Overlay animation preserves the accessible value and React-owned text.
+    const value = node.textContent.trim();
+    if (lastMetric.get(node) === value) return;
+    lastMetric.set(node,value);
+    cancelAnimationFrame(counters.get(node));
+    counters.delete(node);
+    delete node.dataset.reviewCount;
+    const match = value.match(/^(\d+(?:\.(\d+))?)(\s*(?:%|\/\s*10)?)$/);
+    if (!match || reduced.matches || document.hidden) return;
+    const start = performance.now();
+    function tick(now) {
+      const progress = Math.min(1,(now-start)/450);
+      if (progress >= 1 || !node.isConnected || reduced.matches || document.hidden) {
+        delete node.dataset.reviewCount;
+        counters.delete(node);
+        return;
+      }
+      node.dataset.reviewCount = (Number(match[1])*progress).toFixed(match[2]?.length || 0)+match[3];
+      counters.set(node, requestAnimationFrame(tick));
+    }
+    counters.set(node,requestAnimationFrame(tick));
+  }
+  function boot() {
+    if (bootSeen || reduced.matches || document.hidden) return;
+    bootSeen = true;
+    try {
+      if (sessionStorage.getItem("review-boot-shown")) return;
+      sessionStorage.setItem("review-boot-shown","1");
+    } catch { return; }
+    const notice = document.createElement("button");
+    notice.id = "review-boot";
+    notice.textContent = "Opening review workspace…";
+    notice.title = "Dismiss";
+    notice.onclick = () => notice.remove();
+    document.body.append(notice);
+    setTimeout(() => notice.remove(),850);
+  }
+  function refresh() {
+    refreshFrame = 0;
+    if (app() !== observedApp) {
+      paletteObserver.disconnect();
+      observedApp = app();
+      if (observedApp) paletteObserver.observe(observedApp,{attributes:true,attributeFilter:["class","style"]});
+    }
+    alignPalette();
+    const editor = find(".st-key-code_paste_textarea textarea");
+    if (editor) gutter(editor);
+    document.querySelectorAll('[data-testid="stMetricValue"] > div,.sev-card strong,.health-ring b').forEach(metric);
+    if (observedApp) boot();
+  }
+  function schedule() { if (!refreshFrame) refreshFrame = requestAnimationFrame(refresh); }
+  window.reviewPortalUI = {refresh:schedule};
+  const layoutObserver = new MutationObserver(schedule);
+  layoutObserver.observe(document.body,{childList:true,characterData:true,subtree:true});
+  const editorSelector = ".st-key-code_paste_textarea textarea";
+  document.addEventListener("input",e => {if(e.target.matches?.(editorSelector)) gutter(e.target);});
+  document.addEventListener("scroll",e => {
+    if (e.target.matches?.(editorSelector)) {
+      const numbers = e.target.parentElement.querySelector(".editor-gutter");
+      if (numbers) numbers.scrollTop = e.target.scrollTop;
+    }
+  },true);
+
+  function resetPointer() {
+    cancelAnimationFrame(pointerFrame); pointerFrame = 0;
+    if (tilted) tilted.style.removeProperty("transform");
+    tilted = null;
+    app()?.removeAttribute("data-pointer-glow");
+  }
+  document.addEventListener("pointermove",e => {
+    if (document.hidden || reduced.matches || !fine.matches || e.pointerType === "touch") return;
+    pointer = e;
+    if (pointerFrame) return;
+    pointerFrame = requestAnimationFrame(() => {
+      pointerFrame = 0;
+      const panel = pointer.target.closest?.(".review-hero,.sev-card");
+      const surface = app();
+      if (!surface) return;
+      surface.dataset.pointerGlow = "";
+      surface.style.setProperty("--mx",pointer.clientX+"px");
+      surface.style.setProperty("--my",pointer.clientY+"px");
+      if (tilted && tilted !== panel) tilted.style.removeProperty("transform");
+      tilted = panel;
+      if (!panel) return;
+      const box = panel.getBoundingClientRect();
+      const angle = n => Math.max(-4,Math.min(4,(n-.5)*8));
+      panel.style.transform = "perspective(850px) rotateX("+(-angle((pointer.clientY-box.top)/box.height))+"deg) rotateY("+angle((pointer.clientX-box.left)/box.width)+"deg)";
+    });
+  },{passive:true});
+  function syncMotion() {
+    root.dataset.pageHidden = String(document.hidden);
+    resetPointer();
+    if (reduced.matches || document.hidden) {
+      find("#review-boot")?.remove();
+      for (const [node,id] of counters) {cancelAnimationFrame(id);delete node.dataset.reviewCount;}
+      counters.clear();
+    }
+  }
+  document.documentElement.addEventListener("pointerleave",resetPointer);
+  document.addEventListener("visibilitychange",syncMotion);
+  reduced.addEventListener("change",syncMotion);
+  fine.addEventListener("change",resetPointer);
+
+  // Streamlit owns the theme choice, including its system setting and persistence.
+  document.addEventListener("click",async e => {
+    const button = e.target.closest?.("#portal-appearance");
+    if (!button || busy) return;
+    const menu = find('[data-testid="stMainMenuButton"]');
+    if (!menu) return;
+    const main = find('[data-testid="stMain"]');
+    const previousScroll = main?.scrollTop;
+    busy = true;
+    try {
+      if (menu.getAttribute("aria-expanded") !== "true") menu.click();
+      for (let i=0;i < 45;i++) {
+        await new Promise(requestAnimationFrame);
+        const next = root.dataset.reviewTheme === "dark" ? "Light" : "Dark";
+        const item = find('[data-testid="stMainMenuItem-theme-'+next+'"]');
+        if (item) {
+          item.click();
+          requestAnimationFrame(() => {
+            if (menu.getAttribute("aria-expanded") === "true") menu.click();
+            button.focus({preventScroll:true});
+            if (main) main.scrollTop = previousScroll;
+            schedule();
+          });
+          break;
+        }
+      }
+    } finally {busy=false;}
+  });
+  syncMotion();
+  schedule();
+})();
+</script>
+

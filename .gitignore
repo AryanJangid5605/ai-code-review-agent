@@ -1,0 +1,10 @@
+.env
+/.streamlit/secrets.toml
+/.venv/
+/.model-cache/
+/.milestone-build/
+/.pytest_cache/
+__pycache__/
+*.pyc
+/chroma_db/
+/demo/output/
