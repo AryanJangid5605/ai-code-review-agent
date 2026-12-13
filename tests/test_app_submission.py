@@ -162,12 +162,17 @@ def test_uploaded_python_demo_applies_supported_security_fixes():
     assert app.session_state.report.overall_risk_score == 10
     assert app.session_state.repair_verified is None
     next(button for button in app.button if button.label == "Apply automatic fixes").click().run()
+    labels = ("Download revised source", "Revised review PDF")
+    before = {button.proto.label: button.proto.id for button in app.get("download_button")
+              if button.proto.label in labels}
     next(button for button in app.button if button.label == "Recheck revised code").click().run()
     revised, report = app.session_state.repair_verified
     assert 'getInstance("SHA-256")' in revised
     assert report.overall_risk_score == 0
     assert app.session_state.repair_pdf.startswith(b"%PDF-")
     downloads = [button for button in app.get("download_button")
-                 if button.proto.label in ("Download revised source", "Revised review PDF")]
-    assert len(downloads) == 2
+                 if button.proto.label in labels]
+    assert tuple(button.proto.label for button in downloads) == labels
+    assert {button.proto.label: button.proto.id for button in downloads} == before
+    assert downloads[0].proto.id != downloads[1].proto.id
     assert all(button.proto.ignore_rerun for button in downloads)

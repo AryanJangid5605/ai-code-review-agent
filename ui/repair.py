@@ -26,20 +26,15 @@ def render_repair(submission: CodeSubmission) -> None:
     if "repair_editor" not in st.session_state:
         st.session_state.repair_editor = st.session_state.repair_source
 
-    if st.button("Apply automatic fixes"):
-        with st.spinner("Checking for supported fixes..."):
-            current = st.session_state.repair_editor
-            repaired, changes = repair_source(current, submission.language)
-            if changes:
-                st.session_state.repair_editor = repaired
-                st.session_state.repair_source = repaired
-                st.session_state.repair_verified = None
-                _verify(submission, repaired)
-                for change in changes:
-                    st.success(change)
-            else:
-                _verify(submission, current)
-                st.info("No further automatic edits matched this copy. Review any remaining findings below.")
+    applied = st.button("Apply automatic fixes")
+    changes = []
+    if applied:
+        current = st.session_state.repair_editor
+        repaired, changes = repair_source(current, submission.language)
+        if changes:
+            st.session_state.repair_editor = repaired
+            st.session_state.repair_source = repaired
+        _verify(submission, repaired)
 
     candidate = st.text_area(
         "Revised source", key="repair_editor", height=240, on_change=_remember_copy
@@ -63,6 +58,21 @@ def render_repair(submission: CodeSubmission) -> None:
     verified = st.session_state.repair_verified
     if verified is not None and verified[0] == candidate:
         report = verified[1]
+        if candidate != submission.source_code:
+            # Keep the two file types in separate slots as verification feedback changes.
+            source_column, pdf_column = st.columns(2)
+            source_column.download_button(
+                "Download revised source", verified[0], key="download_revised_source",
+                file_name=_download_name(submission, verified[0]), mime="text/plain",
+                on_click="ignore", width="stretch",
+            )
+            pdf = st.session_state.get("repair_pdf")
+            if pdf is not None:
+                pdf_column.download_button(
+                    "Revised review PDF", pdf, key="download_revised_pdf",
+                    file_name="revised-review.pdf", mime="application/pdf",
+                    on_click="ignore", width="stretch",
+                )
         marker_count = sum(
             finding.title.startswith("Technical Debt Marker:") for finding in report.findings
         )
@@ -83,14 +93,11 @@ def render_repair(submission: CodeSubmission) -> None:
                 location = f" at line {finding.line_number}" if finding.line_number else ""
                 st.text(f"{finding.severity.value} · {finding.title}{location}")
                 st.caption(finding.recommendation)
-        if candidate != submission.source_code:
-            if st.session_state.get("repair_pdf") is not None:
-                st.download_button("Revised review PDF", st.session_state.repair_pdf,
-                                   "revised-review.pdf", "application/pdf", on_click="ignore")
-            st.download_button(
-                "Download revised source", candidate,
-                file_name=_download_name(submission, candidate), mime="text/plain", on_click="ignore",
-            )
+    if applied:
+        for change in changes:
+            st.success(change)
+        if not changes:
+            st.info("No further automatic edits matched this copy. Review any remaining findings above.")
 
 
 def _remember_copy() -> None:
@@ -121,10 +128,9 @@ def _verify(submission: CodeSubmission, candidate: str) -> None:
             st.error(error)
         return
     try:
-        with st.spinner("Rechecking revised code..."):
-            report = AgentOrchestrator().run_pipeline(
-                candidate, submission.language, submission_id=submission.id, filename=_download_name(submission, candidate)
-            )
+        report = AgentOrchestrator().run_pipeline(
+            candidate, submission.language, submission_id=submission.id, filename=_download_name(submission, candidate)
+        )
     except Exception as error:
         st.error(f"Static review failed: {error}")
         return
