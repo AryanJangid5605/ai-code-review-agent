@@ -1,12 +1,12 @@
 # AI Code Review & Security Analysis Agent
 
-[![Streamlit app](https://img.shields.io/badge/Built%20with-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](#deploy-on-streamlit-community-cloud)
+[![Open live demo on Streamlit](https://img.shields.io/badge/Live%20demo-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://aryan-code-review-agent.streamlit.app/)
 [![Review languages](https://img.shields.io/badge/Review-Python%20%2B%20Java-2563EB)](#try-a-sample)
 [![License](https://img.shields.io/badge/License-MIT-16A34A)](LICENSE)
 
 A Streamlit workspace for reviewing **Python and Java**. Paste code or upload a file to get line-level security and quality findings, a pull request review summary, and suggested fixes. Apply supported repairs to a copy, inspect the diff, and scan the revised source before downloading it.
 
-[Quick start](#quick-start) · [Try a sample](#try-a-sample) · [How it works](#how-it-works) · [Deploy](#deploy-on-streamlit-community-cloud)
+[Open the live demo](https://aryan-code-review-agent.streamlit.app/) · [Quick start](#quick-start) · [Try a sample](#try-a-sample) · [How it works](#how-it-works) · [Deploy your own copy](#deploy-on-streamlit-community-cloud)
 
 ![Review dashboard showing the Java demo's code health, risk score, severity breakdown, and four findings](docs/review-dashboard.png)
 
