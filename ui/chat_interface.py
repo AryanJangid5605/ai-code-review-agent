@@ -6,6 +6,7 @@ from threading import BoundedSemaphore
 
 import httpx
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
 from config import get_settings
 from pathlib import Path
@@ -16,6 +17,20 @@ from models.findings import ReviewReport
 
 _RETRIEVAL_WORKER = ThreadPoolExecutor(max_workers=1)
 _RETRIEVAL_SLOT = BoundedSemaphore(1)
+
+
+def _gemini_api_key(settings) -> str:
+    """Read the hosted credential before falling back to local settings."""
+    try:
+        cloud_key = st.secrets.get("GEMINI_API_KEY")
+    except StreamlitSecretNotFoundError:
+        cloud_key = None
+    if isinstance(cloud_key, str) and cloud_key.strip():
+        return cloud_key.strip()
+    return (
+        settings.GEMINI_API_KEY.get_secret_value().strip()
+        or settings.GOOGLE_API_KEY.get_secret_value().strip()
+    )
 
 
 @lru_cache(maxsize=1)
@@ -293,10 +308,7 @@ def render_chat_interface(report: ReviewReport | None = None) -> None:
         )
 
         settings = get_settings()
-        api_key = (
-            settings.GEMINI_API_KEY.get_secret_value().strip()
-            or settings.GOOGLE_API_KEY.get_secret_value().strip()
-        )
+        api_key = _gemini_api_key(settings)
         response_text = ""
         provider_answered = False
 
@@ -352,7 +364,8 @@ def render_chat_interface(report: ReviewReport | None = None) -> None:
                 )
         else:
             note = (
-                "Set `GEMINI_API_KEY` in the project's `.env` file, then restart Streamlit."
+                "Set `GEMINI_API_KEY` in Streamlit Community Cloud's Secrets settings. "
+                "For local development, set it in the project's `.env` file and restart Streamlit."
             )
             if context_text:
                 response_text = (

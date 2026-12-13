@@ -3,11 +3,31 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from pydantic import SecretStr
+from streamlit.errors import StreamlitSecretNotFoundError
+
 from streamlit.testing.v1 import AppTest
 
 from knowledge_base.rag_pipeline import rank_passages
-from ui.chat_interface import _local_search, generate_gemini_response
+from ui.chat_interface import _gemini_api_key, _local_search, generate_gemini_response
+from ui import chat_interface
 from ui.review_pdf import review_pdf
+
+
+def test_gemini_key_prefers_streamlit_secrets_and_supports_local_settings(monkeypatch):
+    settings = SimpleNamespace(
+        GEMINI_API_KEY=SecretStr("local-placeholder"),
+        GOOGLE_API_KEY=SecretStr("google-placeholder"),
+    )
+    monkeypatch.setattr(chat_interface.st, "secrets", {"GEMINI_API_KEY": " hosted-placeholder "})
+    assert _gemini_api_key(settings) == "hosted-placeholder"
+
+    missing_secrets = MagicMock()
+    missing_secrets.get.side_effect = StreamlitSecretNotFoundError("No secrets file")
+    monkeypatch.setattr(chat_interface.st, "secrets", missing_secrets)
+    assert _gemini_api_key(settings) == "local-placeholder"
+    settings.GEMINI_API_KEY = SecretStr("")
+    assert _gemini_api_key(settings) == "google-placeholder"
 
 
 def test_demo_samples_and_reports():
