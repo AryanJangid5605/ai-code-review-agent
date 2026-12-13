@@ -145,7 +145,7 @@ def test_automatic_fix_rechecks_copy_and_edits_invalidate_download():
 def test_uploaded_python_demo_applies_supported_security_fixes():
     source = (PROJECT / "demo" / "python_review.py").read_bytes()
     app = AppTest.from_file(str(PROJECT / "app.py"), default_timeout=60).run()
-    app.file_uploader(key="code_file_uploader").upload("python_review.py", source).run()
+    app.file_uploader(key="code_file_uploader").upload("python_review.py", source)
     app.button(key="btn_analyze_upload").click().run()
     assert app.session_state.report.overall_risk_score == 10
     next(button for button in app.button if button.label == "Apply automatic fixes").click().run()
@@ -154,3 +154,20 @@ def test_uploaded_python_demo_applies_supported_security_fixes():
     assert '["APP_PASSWORD"]' in revised and "WTF_CSRF_ENABLED = True" in revised
     assert report.overall_risk_score == 2.5
     assert app.text_area(key="repair_editor").value == revised
+
+    java = (PROJECT / "demo" / "JavaReview.java").read_bytes()
+    app.file_uploader(key="code_file_uploader").upload("JavaReview.java", java)
+    app.button(key="btn_analyze_upload").click().run()
+    assert app.session_state.submission.filename == "JavaReview.java"
+    assert app.session_state.report.overall_risk_score == 10
+    assert app.session_state.repair_verified is None
+    next(button for button in app.button if button.label == "Apply automatic fixes").click().run()
+    next(button for button in app.button if button.label == "Recheck revised code").click().run()
+    revised, report = app.session_state.repair_verified
+    assert 'getInstance("SHA-256")' in revised
+    assert report.overall_risk_score == 0
+    assert app.session_state.repair_pdf.startswith(b"%PDF-")
+    downloads = [button for button in app.get("download_button")
+                 if button.proto.label in ("Download revised source", "Revised review PDF")]
+    assert len(downloads) == 2
+    assert all(button.proto.ignore_rerun for button in downloads)

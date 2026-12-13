@@ -71,12 +71,18 @@ def render_code_input() -> Optional[CodeSubmission]:
             new_submission = _submit_code(code=code_input, language=language)
 
     with tab_upload:
-        uploaded_file = st.file_uploader(
-            "Upload source file (.py or .java):",
-            type=["py", "java"],
-            key="code_file_uploader",
-            help="Select a Python (.py) or Java (.java) file from your system"
-        )
+        # Submit the completed upload and analysis request together.
+        with st.form("upload_analysis", border=False, enter_to_submit=False):
+            uploaded_file = st.file_uploader(
+                "Upload source file (.py or .java):",
+                type=["py", "java"],
+                key="code_file_uploader",
+                help="Select a Python (.py) or Java (.java) file from your system",
+            )
+            analyze_upload_button = st.form_submit_button(
+                "Analyze Uploaded File", key="btn_analyze_upload",
+                type="primary", icon=":material/play_arrow:",
+            )
 
         detected_lang = "Auto-detect"
         if uploaded_file is not None:
@@ -97,8 +103,6 @@ def render_code_input() -> Optional[CodeSubmission]:
                 st.metric("Size", size_str)
             with col3:
                 st.metric("Language", detected_lang)
-
-        analyze_upload_button = st.button("Analyze Uploaded File", key="btn_analyze_upload", type="primary", icon=":material/play_arrow:")
 
         if analyze_upload_button:
             if uploaded_file is None:

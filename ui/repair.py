@@ -22,6 +22,7 @@ def render_repair(submission: CodeSubmission) -> None:
         st.session_state.repair_source = submission.source_code
         st.session_state.repair_editor = submission.source_code
         st.session_state.repair_verified = None
+        st.session_state.repair_pdf = None
     if "repair_editor" not in st.session_state:
         st.session_state.repair_editor = st.session_state.repair_source
 
@@ -83,17 +84,19 @@ def render_repair(submission: CodeSubmission) -> None:
                 st.text(f"{finding.severity.value} · {finding.title}{location}")
                 st.caption(finding.recommendation)
         if candidate != submission.source_code:
-            st.download_button("Revised review PDF", lambda: review_pdf(report), "revised-review.pdf",
-                               "application/pdf", on_click="ignore")
+            if st.session_state.get("repair_pdf") is not None:
+                st.download_button("Revised review PDF", st.session_state.repair_pdf,
+                                   "revised-review.pdf", "application/pdf", on_click="ignore")
             st.download_button(
                 "Download revised source", candidate,
-                file_name=_download_name(submission, candidate), mime="text/plain",
+                file_name=_download_name(submission, candidate), mime="text/plain", on_click="ignore",
             )
 
 
 def _remember_copy() -> None:
     st.session_state.repair_source = st.session_state.repair_editor
     st.session_state.repair_verified = None
+    st.session_state.repair_pdf = None
 
 
 def _download_name(submission: CodeSubmission, candidate: str) -> str:
@@ -111,6 +114,7 @@ def _download_name(submission: CodeSubmission, candidate: str) -> str:
 
 def _verify(submission: CodeSubmission, candidate: str) -> None:
     st.session_state.repair_verified = None
+    st.session_state.repair_pdf = None
     valid, errors = SyntaxValidator().validate(candidate, submission.language)
     if not valid:
         for error in errors:
@@ -125,3 +129,8 @@ def _verify(submission: CodeSubmission, candidate: str) -> None:
         st.error(f"Static review failed: {error}")
         return
     st.session_state.repair_verified = (candidate, report)
+    if candidate != submission.source_code:
+        try:
+            st.session_state.repair_pdf = review_pdf(report)
+        except Exception:
+            st.warning("The revised PDF could not be prepared. The revised source is still available.")
