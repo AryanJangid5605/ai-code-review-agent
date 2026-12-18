@@ -1,11 +1,89 @@
 """Exercise the public Streamlit paste workflow."""
 
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 from streamlit.testing.v1 import AppTest
 
 
 PROJECT = Path(__file__).resolve().parents[1]
+
+
+def test_remediation_agent_approval_rechecks_without_changing_the_original(monkeypatch):
+    from google import genai
+    from ui import repair
+
+    monkeypatch.setattr(repair, "_gemini_api_key", lambda _: "test-placeholder")
+    monkeypatch.setattr(genai, "Client", MagicMock())
+    response = MagicMock(side_effect=[
+        SimpleNamespace(text=action)
+        for _ in range(3) for action in ("INSPECT_REPAIR", "PROPOSE_REPAIR")
+    ])
+    monkeypatch.setattr(repair, "generate_gemini_response", response)
+    app, source = _review_java_for_agent()
+    original = app.session_state.report.model_dump()
+
+    _click(app, "Plan a repair")
+    proposal = app.session_state.repair_proposal
+    assert proposal.origin == "Gemini"
+    assert "SHA-256" in proposal.revised
+    assert app.session_state.repair_editor == source
+    assert app.session_state.repair_verified is None
+    assert app.session_state.report.model_dump() == original
+
+    _click(app, "Dismiss proposal")
+    assert app.session_state.repair_proposal is None
+    assert app.session_state.repair_editor == source
+
+    _click(app, "Plan a repair")
+    app.text_area(key="repair_editor").set_value(source + "\n").run()
+    assert app.session_state.repair_proposal is None
+    assert not any(button.label == "Approve repair and recheck" for button in app.button)
+    _click(app, "Plan a repair")
+    _click(app, "Approve repair and recheck")
+
+    assert not app.exception and not app.error
+    revised, checked = app.session_state.repair_verified
+    assert 'getInstance("SHA-256")' in revised
+    assert checked.overall_risk_score == 0
+    assert app.session_state.repair_editor == revised
+    assert app.session_state.submission.source_code == source
+    assert app.session_state.report.model_dump() == original
+    assert app.session_state.repair_proposal is None
+    assert response.call_count == 6
+    assert any(button.proto.label == "Download revised source" for button in app.get("download_button"))
+
+
+def test_remediation_agent_fallback_recheck_failure_keeps_the_editor(monkeypatch):
+    from ui import repair
+
+    monkeypatch.setattr(repair, "_gemini_api_key", lambda _: "")
+    app, source = _review_java_for_agent()
+    _click(app, "Plan a repair")
+    assert app.session_state.repair_proposal.origin == "Static fallback"
+    monkeypatch.setattr(repair, "AgentOrchestrator", MagicMock(
+        side_effect=RuntimeError("Synthetic checker failure")
+    ))
+    _click(app, "Approve repair and recheck")
+    assert not app.exception and app.error
+    assert app.session_state.repair_editor == source
+    assert app.session_state.repair_verified is None
+    assert app.session_state.report.overall_risk_score == 10
+    assert not any(button.proto.label == "Download revised source" for button in app.get("download_button"))
+
+
+def _review_java_for_agent():
+    source = (PROJECT / "demo" / "JavaReview.java").read_text(encoding="utf-8")
+    app = AppTest.from_file(str(PROJECT / "app.py"), default_timeout=60).run()
+    app.text_area(key="code_paste_textarea").set_value(source)
+    app.selectbox(key="code_paste_language").select("Java")
+    app.button(key="btn_analyze_code").click().run()
+    return app, source
+
+
+def _click(app, label):
+    next(button for button in app.button if button.label == label).click().run()
 
 
 def test_webhook_dashboard_repair_and_recheck():

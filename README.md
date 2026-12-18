@@ -94,6 +94,10 @@ The two scanners run in parallel. The review combines their findings and weights
 3. For Gemini chat, add `GEMINI_API_KEY = "your_key_here"` in the **Secrets** field in Advanced settings. The cloud deployment installs dependencies from [`requirements.txt`](requirements.txt).
 4. Click **Deploy**. Once the app loads, copy its `streamlit.app` URL and set it as your GitHub repository's **About → Website**. [Streamlit deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
 
+## Remediation agent
+
+After analysis, open **Repair and recheck code → Remediation agent** to preview a batch of supported fixes. Approve the diff to validate and statically recheck the proposed copy. See the [four-agent implementation plan](docs/agent-workflow.md).
+
 ## Tests
 
 ```powershell

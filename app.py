@@ -122,7 +122,7 @@ if page == "Code Analysis":
         render_results(st.session_state.report)
 
     if st.session_state.submission and st.session_state.submission.source_code.strip():
-        render_repair(st.session_state.submission)
+        render_repair(st.session_state.submission, st.session_state.report)
 
 
 # ───────────────────────── Knowledge Base Page ─────────────────────────
