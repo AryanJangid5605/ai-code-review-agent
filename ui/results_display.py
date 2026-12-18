@@ -1,5 +1,6 @@
 """Review presentation. All scores, examples and references come from the existing report."""
 import difflib
+from html import escape
 import streamlit as st
 
 from models.findings import Severity
@@ -10,6 +11,12 @@ ICONS = {"CRITICAL":"✖", "HIGH":"▲", "MEDIUM":"◆", "LOW":"▽", "INFO":"�
 
 def agent(finding):
     return "Security scan" if finding.category.value == "SECURITY_VULNERABILITY" else "Code analysis"
+
+
+def show_evidence(finding):
+    span = finding.evidence
+    st.caption(f"{finding.rule_id} · Literal at {span.location} · Columns include the quotes")
+    st.html(f"<pre><code>{escape(span.prefix)}<mark>{escape(span.masked_literal)}</mark></code></pre>")
 
 
 def finding_card(report, finding):
@@ -29,7 +36,9 @@ def finding_card(report, finding):
                 lines = st.session_state.submission.source_code.splitlines()
                 if 0 < finding.line_number <= len(lines):
                     source = lines[finding.line_number - 1]
-            if source:
+            if finding.evidence:
+                show_evidence(finding)
+            elif source:
                 st.code(source, language=report.language, line_numbers=True, wrap_lines=True)
             st.caption(" · ".join(filter(None, [finding.category.value, finding.cwe_id, finding.owasp_category])))
         with fix:
@@ -74,7 +83,7 @@ def render_results(report):
     prioritized = sorted(report.findings, key=lambda f:(rank.index(f.severity), f.line_number or 0))
     visible = [f for f in prioritized if level in ("All",f.severity.value) and owner in ("All",agent(f))
                and category in ("All", f.category.value)
-               and search.casefold() in f"{f.title} {f.description} {f.owasp_category or ''}".casefold()]
+               and search.casefold() in f"{f.title} {f.description} {f.owasp_category or ''} {f.rule_id or ''}".casefold()]
     if order == "Line number":
         visible.sort(key=lambda f:f.line_number or 0)
     elif order == "Title":

@@ -23,6 +23,8 @@ def test_remediation_agent_approval_rechecks_without_changing_the_original(monke
     monkeypatch.setattr(repair, "generate_gemini_response", response)
     app, source = _review_java_for_agent()
     original = app.session_state.report.model_dump()
+    assert any("SEC-CRED-001" in item.value for item in app.caption)
+    assert any("<mark>" in item.proto.body and "[REDACTED]" in item.proto.body for item in app.get("html"))
 
     _click(app, "Plan a repair")
     proposal = app.session_state.repair_proposal

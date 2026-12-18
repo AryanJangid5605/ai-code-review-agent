@@ -43,11 +43,28 @@ def weighted_points(findings):
     return sum((SEVERITY_WEIGHTS[item.severity] for item in findings), 0.0)
 
 
+class SourceEvidence(BaseModel):
+    """Inclusive, one-based Unicode character positions in the submitted source."""
+
+    start_line: int = Field(ge=1)
+    start_column: int = Field(ge=1)
+    end_line: int = Field(ge=1)
+    end_column: int = Field(ge=1)
+    prefix: str
+    masked_literal: str
+
+    @property
+    def location(self) -> str:
+        return f"L{self.start_line}:C{self.start_column}–L{self.end_line}:C{self.end_column}"
+
+
 class Finding(BaseModel):
     """Represents an individual code review or security finding."""
 
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), description="Unique finding identifier")
     title: str = Field(..., description="Short title describing the issue")
+    rule_id: Optional[str] = None
+    evidence: Optional[SourceEvidence] = None
     description: str = Field(..., description="Detailed explanation of the issue")
     severity: Severity = Field(..., description="Severity classification of the finding")
     category: FindingCategory = Field(..., description="Category classification of the finding")
@@ -145,6 +162,8 @@ class ReviewReport(BaseModel):
 
                 lines.append(f"### {index}. [{sev_val}] {finding.title}")
                 lines.append(f"- **Finding ID:** `{finding.id}`")
+                if finding.rule_id and finding.evidence:
+                    lines.append(f"- **Rule:** `{finding.rule_id}` · **Literal:** {finding.evidence.location}")
                 lines.append(f"- **Category:** {cat_val}")
                 lines.append(f"- **Confidence:** {finding.confidence * 100:.0f}%")
                 if finding.line_number is not None:

@@ -110,6 +110,9 @@ def review_pdf(report):
                   finding.cwe_id, finding.owasp_category]
         story.extend([Spacer(1, 8), paragraph("   /   ".join(filter(None,labels)), 9, TEAL, True, keep=True),
                       paragraph(finding.title, 12, NAVY, True, keep=True), paragraph(finding.description)])
+        if finding.rule_id and finding.evidence:
+            story.append(paragraph(f"{finding.rule_id}  /  Literal at {finding.evidence.location}", 9, TEAL))
+            story.append(paragraph(finding.code_snippet, 9, code=True))
         if finding.fix_snippet:
             story.extend([paragraph("Example fix",9,SLATE,True,keep=True),
                           paragraph(finding.fix_snippet,8.5,code=True),Spacer(1,5)])

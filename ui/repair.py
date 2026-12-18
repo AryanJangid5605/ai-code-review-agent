@@ -11,6 +11,7 @@ from config import get_settings
 from models.findings import ReviewReport
 from models.submission import CodeSubmission
 from submission.source_repair import repair_source
+from ui.results_display import show_evidence
 from ui.chat_interface import _gemini_api_key, generate_gemini_response
 from ui.review_pdf import review_pdf
 from submission.syntax_validator import SyntaxValidator, parse_java
@@ -103,6 +104,8 @@ def render_repair(submission: CodeSubmission, report: ReviewReport | None = None
             for finding in report.findings:
                 location = f" at line {finding.line_number}" if finding.line_number else ""
                 st.text(f"{finding.severity.value} · {finding.title}{location}")
+                if finding.evidence:
+                    show_evidence(finding)
                 st.caption(finding.recommendation)
     if applied:
         for change in changes:

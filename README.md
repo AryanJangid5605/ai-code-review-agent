@@ -59,6 +59,8 @@ Set `GEMINI_MODEL` only if you want to select a model explicitly. In **Knowledge
 
 In the repaired Java sample, one informational comment marker remains and contributes zero points. The application reads the demo password from `DB_PASSWORD` at runtime. The Python demo's repaired credential reads `APP_PASSWORD`.
 
+In **Findings → Hardcoded Password in Source Code → Issue**, rule `SEC-CRED-001` highlights the masked password literal and gives its exact original line and columns (one-based, inclusive of both quotes). Search findings by this ID across Python and Java reviews. The file coordinates and redacted excerpt also appear in the original report exports. This pattern matches quoted values of four or more characters assigned to password-like names. A match alone cannot establish whether a credential is active.
+
 ### Supported repairs
 
 The Python repair engine recognizes patterns such as mutable defaults, SQLite f-string queries with bindable values, HMAC signature comparisons, and explicitly selected pickle response decoders. For the last pattern, it rejects pickle and preserves the existing JSON path. Some syntax repairs are also available, such as adding a missing Python colon or Java semicolon. Review the diff and run the source project's tests before using revised code.

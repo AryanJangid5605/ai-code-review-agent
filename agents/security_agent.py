@@ -6,13 +6,16 @@ using comprehensive regex patterns and static rule analysis across Python, Java,
 """
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-from models.findings import Finding, Severity, FindingCategory
+from models.findings import Finding, Severity, FindingCategory, SourceEvidence
 from agents.base_agent import BaseAgent
 
 import ast
 import re
 from submission.python_expressions import expression_fixes
 from typing import List, Dict, Any, Tuple, Optional
+
+
+PASSWORD_LITERAL_RULE = "SEC-CRED-001"
 
 
 class SecurityAgent(BaseAgent):
@@ -320,7 +323,7 @@ class SecurityAgent(BaseAgent):
         patterns = [
             # Pattern 1: Hardcoded passwords in variable assignments
             (
-                re.compile(r'(?i)\b(?:password|passwd|pwd|db_pass|user_password|admin_password)\s*=\s*[\'"][^\'\"\n]{4,}[\'"]'),
+                re.compile(r"""(?i)\b(?:password|passwd|pwd|db_pass|user_password|admin_password)\s*=\s*(?P<literal>(?P<quote>['"])[^'"\n]{4,}(?P=quote))"""),
                 "Hardcoded Password in Source Code",
                 "Password literal hardcoded in source file. Exposed credentials in source repositories facilitate unauthorized access.",
                 Severity.CRITICAL,
@@ -385,6 +388,21 @@ class SecurityAgent(BaseAgent):
                         recommendation=reco,
                         fix_snippet="import os\nAPI_KEY = os.environ.get('SERVICE_API_KEY')"
                     ))
+                    if "literal" in match.groupdict():
+                        start, stop = match.span("literal")
+                        prefix = code[match.start():start]
+                        quote = match.group("quote")
+                        evidence = SourceEvidence(
+                            start_line=self._get_line_number(code, start),
+                            start_column=start - code.rfind("\n", 0, start),
+                            end_line=self._get_line_number(code, stop - 1),
+                            end_column=stop - 1 - code.rfind("\n", 0, stop),
+                            prefix=prefix, masked_literal=f"{quote}[REDACTED]{quote}",
+                        )
+                        finding = findings[-1]
+                        finding.rule_id = PASSWORD_LITERAL_RULE
+                        finding.evidence = evidence
+                        finding.code_snippet = prefix + evidence.masked_literal
 
         return findings
 
