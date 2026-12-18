@@ -59,7 +59,7 @@ Set `GEMINI_MODEL` only if you want to select a model explicitly. In **Knowledge
 
 In the repaired Java sample, one informational comment marker remains and contributes zero points. The application reads the demo password from `DB_PASSWORD` at runtime. The Python demo's repaired credential reads `APP_PASSWORD`.
 
-In **Findings → Hardcoded Password in Source Code → Issue**, rule `SEC-CRED-001` highlights the masked password literal and gives its exact original line and columns (one-based, inclusive of both quotes). Search findings by this ID across Python and Java reviews. The file coordinates and redacted excerpt also appear in the original report exports. This pattern matches quoted values of four or more characters assigned to password-like names. A match alone cannot establish whether a credential is active.
+Open a security finding’s **Issue** tab to see its stable rule ID and the exact source range that triggered the check. Lines and columns start at one and include both endpoints. For example, search for `SEC-CRED-001` for a hardcoded password, `SEC-CRYPTO-001` for MD5, or `SEC-CSRF-001` for disabled CSRF protection. Detected credential values are masked in the evidence. Original reports, revised-code rechecks and exports use the same IDs and coordinates.
 
 ### Supported repairs
 

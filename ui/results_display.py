@@ -15,8 +15,8 @@ def agent(finding):
 
 def show_evidence(finding):
     span = finding.evidence
-    st.caption(f"{finding.rule_id} · Literal at {span.location} · Columns include the quotes")
-    st.html(f"<pre><code>{escape(span.prefix)}<mark>{escape(span.masked_literal)}</mark></code></pre>")
+    st.caption(f"{finding.rule_id} · Evidence at {span.location} · One-based, inclusive columns")
+    st.html(f"<pre><code>{escape(span.prefix)}<mark>{escape(span.display_text)}</mark></code></pre>")
 
 
 def finding_card(report, finding):
@@ -73,7 +73,7 @@ def render_results(report):
         column.html(f'<div class="sev-card" data-sev="{level.lower()}" data-count="{count}" style="--tone:var(--{level.lower()})"><span>{ICONS[level]} {level.title()}</span><strong>{count}</strong><progress value="{count}" max="{max(len(report.findings),1)}" aria-label="{level.title()} findings"></progress></div>')
     st.caption("Informational findings contribute zero points to the risk score.")
     st.subheader("Findings")
-    search = st.text_input("Search findings", placeholder="Search by title, description, or OWASP reference")
+    search = st.text_input("Search findings", placeholder="Search by rule ID, title, description, or OWASP reference")
     a,b,c,d = st.columns(4)
     level = a.selectbox("Severity", ["All", *counts])
     owner = b.selectbox("Agent", ["All", "Code analysis", "Security scan"])

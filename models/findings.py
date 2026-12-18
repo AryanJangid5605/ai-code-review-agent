@@ -51,7 +51,12 @@ class SourceEvidence(BaseModel):
     end_line: int = Field(ge=1)
     end_column: int = Field(ge=1)
     prefix: str
-    masked_literal: str
+    masked_literal: Optional[str] = None
+    highlighted_text: Optional[str] = None
+
+    @property
+    def display_text(self) -> str:
+        return self.highlighted_text or self.masked_literal or ""
 
     @property
     def location(self) -> str:
@@ -163,7 +168,7 @@ class ReviewReport(BaseModel):
                 lines.append(f"### {index}. [{sev_val}] {finding.title}")
                 lines.append(f"- **Finding ID:** `{finding.id}`")
                 if finding.rule_id and finding.evidence:
-                    lines.append(f"- **Rule:** `{finding.rule_id}` · **Literal:** {finding.evidence.location}")
+                    lines.append(f"- **Rule:** `{finding.rule_id}` · **Evidence:** {finding.evidence.location}")
                 lines.append(f"- **Category:** {cat_val}")
                 lines.append(f"- **Confidence:** {finding.confidence * 100:.0f}%")
                 if finding.line_number is not None:

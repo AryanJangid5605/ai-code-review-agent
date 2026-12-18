@@ -48,6 +48,16 @@ def test_demo_samples_and_reports():
         assert report.gate_decision != "Review required"
         assert report.code_health_score == 10 - risk
         assert all(f.recommendation for f in report.findings)
+        security = [f for f in report.findings if f.category.value == "SECURITY_VULNERABILITY"]
+        expected_rules = {
+            "python_review.py": {"SEC-CSRF-001", "SEC-CRED-001"},
+            "JavaReview.java": {"SEC-CRYPTO-001", "SEC-CRED-001"},
+        }
+        assert {f.rule_id for f in security} == expected_rules.get(name, set())
+        for finding in security:
+            assert any(finding.rule_id in item.value and finding.evidence.location in item.value
+                       for item in app.caption)
+            assert finding.rule_id in report.to_markdown()
         if name == "python_review.py":
             examples = [f.fix_snippet for f in report.findings]
             assert "if enabled and available and ready and allowed:\n    return password" in examples
